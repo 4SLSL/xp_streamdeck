@@ -1,0 +1,242 @@
+<!doctype html>
+<!--
+  xp_streamdeck - Stream Deck plugin for X-Plane 12
+  Copyright (c) 2026 thWelly
+
+  Licensed under the MIT License.
+  See the LICENSE file in the project root for full license text.
+-->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<title>X-Plane Encoder</title>
+		<script src="https://sdpi-components.dev/releases/v4/sdpi-components.js"></script>
+		<script src="xplane-pi-helpers.js"></script>
+		<style>
+			.live-preview {
+				font-family: monospace;
+				color: #aaa;
+				font-size: 11px;
+				word-break: break-all;
+			}
+			.live-preview[data-state="not-found"],
+			.live-preview[data-state="error"] {
+				color: #d97;
+			}
+			.hint {
+				color: #888;
+				font-size: 11px;
+				padding: 4px 0;
+			}
+			.mode-panel[hidden] {
+				display: none;
+			}
+		</style>
+	</head>
+	<body>
+		<sdpi-item label="Rotate Mode">
+			<sdpi-select setting="rotateMode" default="dataref" id="rotateMode">
+				<option value="dataref">DataRef (± delta)</option>
+				<option value="command">Command (CW / CCW)</option>
+			</sdpi-select>
+		</sdpi-item>
+		<div class="hint">
+			Stream Deck+ dial only. Distinct from Keypad <em>Rotary</em> / <em>Rotary DataRef</em>
+			(one button = one direction). CW / CCW come from dial ticks.
+		</div>
+
+		<div id="modeDataref" class="mode-panel">
+			<sdpi-item label="DataRef Path">
+				<sdpi-textfield
+					setting="datarefPath"
+					placeholder="sim/cockpit2/autopilot/heading_dial_deg_mag_pilot"
+					id="datarefField"
+				></sdpi-textfield>
+			</sdpi-item>
+			<sdpi-item label="Live Value">
+				<span class="live-preview" id="datarefPreview"></span>
+			</sdpi-item>
+			<sdpi-item label="Delta">
+				<sdpi-textfield
+					setting="delta"
+					placeholder="e.g. 1, 10, 0.01 (positive)"
+					inputmode="decimal"
+				></sdpi-textfield>
+			</sdpi-item>
+			<sdpi-item label="Coarse Delta">
+				<sdpi-textfield
+					setting="coarseDelta"
+					placeholder="optional — push / rotate-while-pressed"
+					inputmode="decimal"
+				></sdpi-textfield>
+			</sdpi-item>
+			<div class="hint">
+				Rotate applies <code>delta × |ticks|</code>. Rotate while pressed uses
+				<code>coarseDelta</code> when set. Dial push / touch tap applies
+				<code>+coarseDelta</code> once.
+			</div>
+			<sdpi-item label="Min Value">
+				<sdpi-textfield
+					setting="minValue"
+					placeholder="optional, e.g. 0"
+					inputmode="decimal"
+				></sdpi-textfield>
+			</sdpi-item>
+			<sdpi-item label="Max Value">
+				<sdpi-textfield
+					setting="maxValue"
+					placeholder="optional, e.g. 360"
+					inputmode="decimal"
+				></sdpi-textfield>
+			</sdpi-item>
+			<sdpi-item label="Endstop">
+				<sdpi-checkbox
+					setting="hideEndstopAlert"
+					label="Hide alert icon when already at Min/Max"
+				></sdpi-checkbox>
+			</sdpi-item>
+		</div>
+
+		<div id="modeCommand" class="mode-panel" hidden>
+			<sdpi-item label="Command CW">
+				<sdpi-textfield
+					setting="commandCw"
+					placeholder="sim/autopilot/heading_up"
+					id="commandCwField"
+				></sdpi-textfield>
+			</sdpi-item>
+			<sdpi-item label="Command CCW">
+				<sdpi-textfield
+					setting="commandCcw"
+					placeholder="sim/autopilot/heading_down"
+					id="commandCcwField"
+				></sdpi-textfield>
+			</sdpi-item>
+			<sdpi-item label="Push Command">
+				<sdpi-textfield
+					setting="pushCommand"
+					placeholder="optional — dial press / touch tap"
+					id="pushCommandField"
+				></sdpi-textfield>
+			</sdpi-item>
+		</div>
+
+		<details open>
+			<summary>Touch-strip display</summary>
+			<sdpi-item label="Display DataRef Path">
+				<sdpi-textfield
+					setting="displayDatarefPath"
+					placeholder="optional — defaults to write path in DataRef mode"
+					id="displayDatarefField"
+				></sdpi-textfield>
+			</sdpi-item>
+			<sdpi-item label="Display Live Value">
+				<span class="live-preview" id="displayDatarefPreview"></span>
+			</sdpi-item>
+			<div class="hint">
+				Shown on the Stream Deck+ touch strip above the dial (layout $A1).
+				Can differ from the write path (e.g. write HDG bug, display current heading).
+			</div>
+			<sdpi-item label="Label">
+				<sdpi-textfield
+					setting="label"
+					placeholder="optional title on the strip"
+				></sdpi-textfield>
+			</sdpi-item>
+			<sdpi-item label="Format Mode">
+				<sdpi-select setting="formatMode" default="numeric">
+					<option value="numeric">Numeric</option>
+					<option value="enum">Enum (labelled detents)</option>
+				</sdpi-select>
+			</sdpi-item>
+			<sdpi-item label="Unit Scale">
+				<sdpi-textfield
+					setting="unitScale"
+					placeholder="e.g. 1.94384 (m/s → kt)"
+					inputmode="decimal"
+				></sdpi-textfield>
+			</sdpi-item>
+			<sdpi-item label="Format">
+				<sdpi-textfield
+					setting="format"
+					placeholder="%.3f (default: %s)"
+				></sdpi-textfield>
+			</sdpi-item>
+			<sdpi-item label="Unit">
+				<sdpi-textfield
+					setting="unit"
+					placeholder="MHz, ft, kt …"
+				></sdpi-textfield>
+			</sdpi-item>
+			<sdpi-item label="Precision">
+				<sdpi-textfield
+					setting="precision"
+					placeholder="decimals — overridden by explicit %.Nf"
+					inputmode="numeric"
+				></sdpi-textfield>
+			</sdpi-item>
+			<sdpi-item label="Zero Snap">
+				<sdpi-checkbox
+					setting="snapZero"
+					label="Snap near-zero values to 0 (suppresses ±jitter and -0)"
+				></sdpi-checkbox>
+			</sdpi-item>
+			<sdpi-item label="Zero Threshold">
+				<sdpi-textfield
+					setting="zeroThreshold"
+					placeholder="default 0.1 — |value| ≤ threshold shows 0"
+					inputmode="decimal"
+				></sdpi-textfield>
+			</sdpi-item>
+			<sdpi-item label="Enum Map">
+				<sdpi-textfield
+					setting="enumMap"
+					placeholder="0=OFF,1=R,2=L,3=BOTH"
+				></sdpi-textfield>
+			</sdpi-item>
+		</details>
+
+		<script>
+			(async () => {
+				const modeSelect = document.getElementById("rotateMode");
+				const modeDataref = document.getElementById("modeDataref");
+				const modeCommand = document.getElementById("modeCommand");
+
+				function syncModePanels() {
+					const mode = modeSelect?.value || modeSelect?.getAttribute("value") || "dataref";
+					const isCommand = mode === "command";
+					if (modeDataref) modeDataref.hidden = isCommand;
+					if (modeCommand) modeCommand.hidden = !isCommand;
+				}
+
+				if (modeSelect) {
+					modeSelect.addEventListener("valuechange", syncModePanels);
+					modeSelect.addEventListener("input", syncModePanels);
+					modeSelect.addEventListener("change", syncModePanels);
+					// sdpi-select may settle value after first settings load
+					setTimeout(syncModePanels, 0);
+					setTimeout(syncModePanels, 200);
+				}
+
+				if (window.XPlanePI) {
+					const datarefField = document.getElementById("datarefField");
+					const datarefPreview = document.getElementById("datarefPreview");
+					if (datarefField) {
+						await window.XPlanePI.attachAutocomplete(datarefField, "dataref");
+						await window.XPlanePI.attachLivePreview(datarefField, datarefPreview);
+					}
+					const displayField = document.getElementById("displayDatarefField");
+					const displayPreview = document.getElementById("displayDatarefPreview");
+					if (displayField) {
+						await window.XPlanePI.attachAutocomplete(displayField, "dataref");
+						await window.XPlanePI.attachLivePreview(displayField, displayPreview);
+					}
+					for (const id of ["commandCwField", "commandCcwField", "pushCommandField"]) {
+						const el = document.getElementById(id);
+						if (el) await window.XPlanePI.attachAutocomplete(el, "command");
+					}
+				}
+			})();
+		</script>
+	</body>
+</html>

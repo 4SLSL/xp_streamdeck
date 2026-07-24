@@ -20,12 +20,12 @@ Native Stream Deck plugin for X-Plane 12 — runs on macOS and Windows, talking 
 
 ## Features
 
-- Native Stream Deck plugin for X-Plane 12 (Stream Deck XL, MK2 and Stream Deck 3) — no XPLM C++ side required.
+- Native Stream Deck plugin for X-Plane 12 (Stream Deck XL, MK2, Stream Deck 3, and Stream Deck+) — no XPLM C++ side required.
 - Cross-platform: macOS 12+ and Windows 10+ (build & runtime).
 - Talks to the X-Plane Web API on `localhost:8086` — REST + WebSocket, ~10 Hz live DataRef updates.
 - Drives any DataRef or CommandRef from a button, including array-indexed DataRefs via `name[N]` (see [Array DataRefs](#array-datarefs)).
 - [Display Selector](#display-selector): one set of buttons drives multiple identical panels (e.g. AW109 `EDU1..EDU4`) via `{KEY}` placeholders in every DataRef / Command path.
-- 16 button action types — fire commands, write DataRefs, render live values, two-stage guarded covers, multi-position switches, scripted multi-action macros, wind arrow, …
+- 17 action types — fire commands, write DataRefs, drive Stream Deck+ dials, render live values, two-stage guarded covers, multi-position switches, scripted multi-action macros, wind arrow, …
 - Locally generated, visually consistent button icons (5 kinds, color-coded by group) — see [Button icons](#button-icons).
 - macOS profile sync via `make export` / `make import` — preserves folder UUIDs so parent-profile cross-links survive across machines.
 - Cross-platform PilotsDeck profile converter (`make convert`) — adapt an existing PilotsDeck `.streamDeckProfile` to this plugin (see [Converting a PilotsDeck profile](#converting-a-pilotsdeck-profile)).
@@ -36,8 +36,9 @@ Native Stream Deck plugin for X-Plane 12 — runs on macOS and Windows, talking 
 | --- | --- |
 | [Command](#command) | Fire a CommandRef on press (with optional hold-to-repeat). |
 | [Command + Display](#command--display) | CommandRef on press + live DataRef title. |
-| [Rotary](#rotary) | Rotary-knob step command + live DataRef title (numeric or enum, with optional starter HOLD). |
-| [Rotary DataRef](#rotary-dataref) | Increment / decrement a writable DataRef by a fixed step (with optional coarse step on long press). |
+| [Rotary](#rotary) | Keypad: rotary-knob step command + live DataRef title (numeric or enum, with optional starter HOLD). One button = one direction. |
+| [Rotary DataRef](#rotary-dataref) | Keypad: increment / decrement a writable DataRef by a fixed step (with optional coarse step on long press). Pair LEFT/RIGHT keys. |
+| [Encoder](#encoder) | Stream Deck+ dial only: rotate CW/CCW to step a DataRef or fire CommandRefs; live DataRef on the touch strip above the dial. |
 | [DataRef Display](#dataref-display) | Pure read-only live DataRef value as button title. |
 | [Multi DataRef Display](#multi-dataref-display) | Up to 3 live DataRefs stacked on one button. |
 | [Wind Display](#wind-display) | Rotating wind arrow + speed (and optional OAT). |
@@ -293,6 +294,51 @@ Property Inspector fields:
 | Unit | `°` |
 
 Pair with a second key on the same DataRef, `Direction = Left (− delta)`, same Delta / Coarse Delta.
+
+> **Stream Deck+ dials?** Use [Encoder](#encoder) instead. Rotary / Rotary DataRef stay Keypad-only (one instance = one direction). Encoder is a dedicated dial action with CW and CCW on the same instance plus a touch-strip display.
+
+### Encoder
+
+Dedicated **Stream Deck+** (and OpenAction-compatible) dial action — not a Keypad button. Appears only under Encoder / dial slots. Rotate CW / CCW drives both directions from a single instance; the touch strip above the dial shows a live DataRef via layout `$A1` (`title` + `value`).
+
+Two **Rotate Modes**:
+
+- **DataRef** — write `value ± delta × |ticks|` (clamped to optional Min / Max). Rotate while pressed uses **Coarse Delta** when set. Dial push / touch tap applies `+coarseDelta` once.
+- **Command** — activate **Command CW** or **Command CCW** `|ticks|` times. Optional **Push Command** on dial press / touch tap.
+
+Property Inspector fields:
+
+- **Rotate Mode** — `DataRef (± delta)` or `Command (CW / CCW)`.
+- **DataRef mode:** DataRef Path, Delta, Coarse Delta, Min / Max, Endstop alert opt-out.
+- **Command mode:** Command CW, Command CCW, Push Command.
+- **Display DataRef Path** — value shown on the touch strip. Optional; in DataRef mode defaults to the write path. Can differ (e.g. write HDG bug, display current heading).
+- **Label** / Format Mode / Unit Scale / Format / Unit / Precision / Enum Map / Zero Snap — same formatting pipeline as [Rotary](#rotary).
+
+#### Example: HDG bug on a Stream Deck+ dial
+
+| Field | Value |
+| --- | --- |
+| Rotate Mode | `DataRef (± delta)` |
+| DataRef Path | `sim/cockpit2/autopilot/heading_dial_deg_mag_pilot` |
+| Delta | `1` |
+| Coarse Delta | `10` |
+| Min Value | `0` |
+| Max Value | `360` |
+| Label | `HDG` |
+| Format | `%.0f` |
+| Unit | `°` |
+
+#### Example: heading via CommandRefs + live display
+
+| Field | Value |
+| --- | --- |
+| Rotate Mode | `Command (CW / CCW)` |
+| Command CW | `sim/autopilot/heading_up` |
+| Command CCW | `sim/autopilot/heading_down` |
+| Display DataRef Path | `sim/cockpit2/autopilot/heading_dial_deg_mag_pilot` |
+| Label | `HDG` |
+| Format | `%.0f` |
+| Unit | `°` |
 
 ### DataRef Display
 
