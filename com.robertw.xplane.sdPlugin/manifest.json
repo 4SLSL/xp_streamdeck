@@ -114,6 +114,30 @@
 			]
 		},
 		{
+			"Name": "Encoder",
+			"UUID": "com.robertw.xplane.encoder",
+			"Icon": "imgs/actions/rotary/icon",
+			"Tooltip": "Stream Deck+ dial: rotate CW/CCW to step a DataRef or fire CommandRefs, with a live DataRef on the touch strip above the dial.",
+			"PropertyInspectorPath": "ui/encoder.html",
+			"Controllers": [
+				"Encoder"
+			],
+			"Encoder": {
+				"layout": "$A1",
+				"TriggerDescription": {
+					"Rotate": "Adjust value",
+					"Push": "Coarse step / command",
+					"Touch": "Same as push"
+				}
+			},
+			"States": [
+				{
+					"Image": "imgs/actions/rotary/key",
+					"TitleAlignment": "middle"
+				}
+			]
+		},
+		{
 			"Name": "DataRef Display",
 			"UUID": "com.robertw.xplane.dataref-display",
 			"Icon": "imgs/actions/dataref-display/icon",
